@@ -29,3 +29,6 @@ dist-ssr
 
 # Configuración local del editor
 .claude/
+
+# Informes de pruebas
+.vitest/

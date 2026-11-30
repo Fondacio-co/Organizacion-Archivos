@@ -229,7 +229,7 @@ export function FileBrowser({
             </Button>
           </span>
         )}
-        <span className="hidden w-28 text-right md:block">Modificado</span>
+        {totalSelected === 0 && <span className="hidden w-28 text-right md:block">Modificado</span>}
       </div>
 
       {/* Lista */}

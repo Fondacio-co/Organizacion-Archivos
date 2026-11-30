@@ -510,7 +510,7 @@ export default function App() {
     if (failed) toast.warning(`${gone.size} enviados a la papelera, ${failed} con error`, { description: results.find((r) => !r.ok)?.error })
     else
       toast.success(`${gone.size} ${gone.size === 1 ? "archivo enviado" : "archivos enviados"} a la papelera`, {
-        description: "Se recuperan desde la papelera de Drive o con Deshacer en el Historial.",
+        description: "Se recuperan desde la papelera de Drive o con Restaurar en el Historial.",
       })
   }
 
@@ -698,7 +698,7 @@ export default function App() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               Se mueven a la papelera de Google Drive (no se borran para siempre). Se pueden recuperar
-              desde la papelera de Drive durante 30 días o con Deshacer en el Historial.
+              desde la papelera de Drive durante 30 días o con Restaurar en el Historial.
               <span className="mt-2 block max-h-28 overflow-y-auto font-mono text-xs text-foreground">
                 {deletable.slice(0, 8).map((f) => (
                   <span key={f.id} className="block truncate">
