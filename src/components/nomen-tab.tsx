@@ -7,16 +7,17 @@ import { cn } from "@/lib/utils"
 import type { Catalog, CatalogKind } from "@/lib/catalog"
 import {
   bloqueInfo,
+  ENDING_FORMAT,
   isSinFecha,
+  parseName,
   toDescription,
   type Bloque,
   type DatePrecision,
   type NomenRule,
   type Tipo,
-  type VersionChoice,
-  VERSIONS,
 } from "@/lib/nomenclature"
 import { splitName, type PreviewItem } from "@/lib/rename"
+import { EndingPicker } from "./ending-picker"
 
 const PRECISIONS: [DatePrecision, string][] = [
   ["auto", "Actual"],
@@ -25,14 +26,6 @@ const PRECISIONS: [DatePrecision, string][] = [
   ["year", "Año"],
   ["none", "Sin fecha"],
 ]
-
-/** La versión es opcional: Actual (la que tenga, o ninguna), Sin versión, v01…v20, FINAL */
-const VERSION_LABELS: Record<VersionChoice, string> = Object.fromEntries(
-  VERSIONS.map((v) => [
-    v,
-    v === "keep" ? "Actual (la que tenga, o ninguna)" : v === "none" ? "Sin versión" : v === "FINAL" ? "FINAL (aprobado)" : v,
-  ])
-)
 
 /** "keep" = mantener el bloque/tipo que ya trae cada archivo */
 const KEEP = "keep"
@@ -91,6 +84,8 @@ function NamePreview({ example, count }: { example?: PreviewItem; count: number 
   const { base, ext } = splitName({ name: example.newName, native: example.file.native })
   const parts = base.split("_")
   const color = bloqueInfo(parts[0])?.color ?? "#3B3183"
+  // la descripción es la última parte, o la penúltima si termina en versión o copia
+  const descIndex = parts.length - (ENDING_FORMAT.test(parts[parts.length - 1]) ? 2 : 1)
   const same = example.status === "same"
   return (
     <div className="rounded-lg bg-primary px-3 py-3 text-white">
@@ -102,7 +97,7 @@ function NamePreview({ example, count }: { example?: PreviewItem; count: number 
           <span key={i}>
             {i > 0 && <span className="text-white/40">_</span>}
             <span
-              className={cn(i === 0 && "rounded px-1 font-semibold", i === parts.length - 2 && "text-brand-yellow")}
+              className={cn(i === 0 && "rounded px-1 font-semibold", i === descIndex && "text-brand-yellow")}
               style={i === 0 ? { backgroundColor: color } : undefined}
             >
               {p}
@@ -280,23 +275,13 @@ export function NomenTab({
         />
       </Step>
 
-      <Step n={5} label="Versión">
-        <Select
-          items={VERSION_LABELS}
+      <Step n={5} label="Versión o copia">
+        <EndingPicker
           value={nomen.version}
-          onValueChange={(v) => set({ version: (v ?? "keep") as VersionChoice })}
-        >
-          <SelectTrigger className="w-full min-w-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(VERSION_LABELS).map(([v, l]) => (
-              <SelectItem key={v} value={v}>
-                {l}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={(version) => set({ version })}
+          current={example ? (parseName(splitName(example.file).base).version ?? "") : ""}
+          count={count}
+        />
       </Step>
     </div>
   )

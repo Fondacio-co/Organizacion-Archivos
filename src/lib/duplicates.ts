@@ -19,7 +19,7 @@ export function comparableName(file: Pick<DriveFile, "name" | "native">): string
   return normalize(splitName(file).base)
     .replace(/^(copia de|copy of)\s+/, "")
     .replace(/\s*\(\d+\)$/, "")
-    .replace(/[\s_-]+(copia|copy)$/, "")
+    .replace(/[\s_-]+(copia|copy)[\s_]*\d{0,2}$/, "")
     .replace(/[\s_-]+/g, " ")
     .trim()
 }

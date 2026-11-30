@@ -2,12 +2,15 @@ import type { DriveFile } from "./types"
 
 import {
   buildNomenName,
+  copyCode,
   defaultNomen,
+  ENDING_FORMAT,
+  endingNumber,
+  isCopyCode,
   isCompliant,
   isTipo,
   localDate,
   nomenParts,
-  VERSION_FORMAT,
   type NomenRule,
 } from "./nomenclature"
 
@@ -184,6 +187,38 @@ function newNameFor(
 }
 
 /**
+ * Las copias nunca chocan: si Copia01 ya existe en la carpeta (o la usa otro
+ * archivo del mismo lote), se usa el siguiente número libre.
+ */
+function numberCopies(items: PreviewItem[], allFiles: DriveFile[]) {
+  const key = (f: DriveFile, name: string) => `${f.parentId}\u0000${name.toLowerCase()}`
+  const ending = (it: PreviewItem) =>
+    splitName({ name: it.newName, native: it.file.native }).base.split("_").pop() ?? ""
+  const moves = (it: PreviewItem) =>
+    it.file.canRename && it.newName !== it.file.name && isCopyCode(ending(it))
+  const pending = items.filter(moves)
+  const pendingIds = new Set(pending.map((it) => it.file.id))
+  const planned = new Map(items.map((it) => [it.file.id, it]))
+  const taken = new Set<string>()
+  for (const f of allFiles) {
+    if (pendingIds.has(f.id)) continue
+    const it = planned.get(f.id)
+    taken.add(key(f, it && f.canRename ? it.newName : f.name))
+  }
+  for (const it of pending) {
+    const { base, ext } = splitName({ name: it.newName, native: it.file.native })
+    const parts = base.split("_")
+    let n = endingNumber(parts[parts.length - 1])
+    while (n < 99 && taken.has(key(it.file, it.newName))) {
+      n++
+      parts[parts.length - 1] = copyCode(n)
+      it.newName = parts.join("_") + ext
+    }
+    taken.add(key(it.file, it.newName))
+  }
+}
+
+/**
  * Calcula el nombre nuevo de cada archivo seleccionado y detecta problemas:
  * nombres vacíos, nombres repetidos dentro de la misma carpeta y archivos sin permiso.
  */
@@ -209,6 +244,7 @@ export function buildPreview(
   // Nomenclatura: si varios archivos de la misma carpeta quedan con el mismo nombre
   // (ej. 5 fotos con la misma descripción), se numeran en la descripción: FotoSiembra01, 02…
   if (rule.mode === "nomen") {
+    numberCopies(items, allFiles)
     const groups = new Map<string, PreviewItem[]>()
     for (const it of items) {
       const key = `${it.file.parentId}\u0000${it.newName.toLowerCase()}`
@@ -221,7 +257,7 @@ export function buildPreview(
         const { base, ext } = splitName({ name: it.newName, native: it.file.native })
         const parts = base.split("_")
         // la descripción es la última parte, o la penúltima si hay versión
-        const di = VERSION_FORMAT.test(parts[parts.length - 1]) ? parts.length - 2 : parts.length - 1
+        const di = ENDING_FORMAT.test(parts[parts.length - 1]) ? parts.length - 2 : parts.length - 1
         const desc = parts[di]
         // sin descripción (solo fecha o códigos) no se numera: falta ese dato
         if (parts.length < 4 || /^\d{4}(-\d{2}){0,2}$/.test(desc) || isTipo(desc)) return

@@ -445,7 +445,16 @@ export default function App() {
       { id: crypto.randomUUID(), at: new Date(), folderName, results, undone: false },
       ...h,
     ])
-    setRule((r) => ({ ...r, manual: {}, nomen: { ...r.nomen, perFile: {} } }))
+    setRule((r) => ({
+      ...r,
+      manual: {},
+      nomen: {
+        ...r.nomen,
+        perFile: {},
+        // "Siguiente" vale para un solo lote: si no, el próximo subiría de número sin querer
+        version: r.nomen.version.startsWith("next") ? "keep" : r.nomen.version,
+      },
+    }))
     if (failed === 0) {
       toast.success(`${ok} ${ok === 1 ? "archivo renombrado" : "archivos renombrados"}`)
       setSelected(new Set())

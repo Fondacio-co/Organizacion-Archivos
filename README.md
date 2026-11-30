@@ -15,6 +15,7 @@ Está hecha con React, Vite y shadcn/ui. Funciona solo en el navegador: no hay s
 
 - **Carpetas:** al iniciar sesión muestra Mi unidad, las unidades compartidas y lo compartido con la cuenta. Se navega con clic y se pulsa **Ordenar esta carpeta** (lee la carpeta y sus subcarpetas, hasta 5.000 archivos).
 - **Revisión:** cada archivo aparece con ✅ si cumple la regla o ⚠️ con el motivo si no. El botón **«N sin nomenclatura»** muestra solo los que faltan.
+- **Versión o copia:** cuatro opciones (Actual, Vacío, Versión y Copia), con − y + para el número y **Siguiente** para que cada archivo suba desde el suyo. También se elige archivo por archivo en la vista previa. «Copia de…», «(2)» y «- copia» se reconocen como `Copia01`, `Copia02`…; si el número ya existe en la carpeta se usa el siguiente libre.
 - **Duplicados:** el botón **«N duplicados»** muestra, agrupados, las **copias idénticas** (mismo contenido según la huella md5 de Drive, aunque tengan otro nombre) y los archivos con el **mismo nombre** y tipo (sin contar extensión, «Copia de» ni «(1)»), aunque estén en otra subcarpeta.
 - **Eliminar:** los archivos seleccionados se envían a la **papelera de Drive** (no se borran para siempre), con confirmación. Se recuperan desde la papelera de Drive (30 días) o con **Restaurar** en el Historial.
 - **Nomenclatura (pestaña principal):** sugiere el nombre corregido reutilizando el bloque, el tipo, la fecha y la versión que ya trae el archivo. Si falta algo (por ejemplo el bloque o la descripción) lo pide. La descripción y la fecha se pueden corregir archivo por archivo en la vista previa.
@@ -30,7 +31,7 @@ Está hecha con React, Vite y shadcn/ui. Funciona solo en el navegador: no hay s
 | Tipo | ACT, ADM, BDD, COM, FIC, FMT, IAC, IDO, INC, IRE, MAN, MAT, PRY (MAN, FMT y FIC van sin fecha) |
 | Fecha | `2026`, `2026-05`, `2026-05-30`, semestre `2026-S1`/`2026-S2` o rango `2024-2026` |
 | Descripción | Junta, sin tildes, mayúscula en cada palabra: `JornadaSiembra` |
-| Versión | **Opcional**: `v01`, `v02`… (hasta v99) o `FINAL`; se puede elegir «Sin versión» |
+| Final | **Opcional**: versión (`v01`…`v99` o `FINAL`), copia (`Copia01`…`Copia99`) o nada. Versión y copia no van juntas |
 
 ### Códigos de bloque y tipo (pestaña Configuración)
 
@@ -40,7 +41,7 @@ Los bloques y tipos se administran desde la pestaña **Configuración** de la p�
 - **Administradores** = quienes tienen permiso de **edición** sobre ese archivo. Pueden crear, editar (nombre, color y "va sin fecha") y eliminar códigos, y en la sección **Administradores** de Configuración **agregar o quitar** a otros administradores (la página comparte o retira el permiso de Editor en Drive y Google avisa por correo). Los demás ven los códigos en solo lectura.
 - **Administradores por defecto:** `pruebas_ucatolica@fondacio-co.org` y `s.guerrero@fondacio-co.org` (`DEFAULT_ADMINS` en `src/lib/catalog.ts`). Al crear la base se les comparte automáticamente como Editor, además de a quien la crea.
 - **Primera vez:** si el archivo no existe, en Configuración aparece **Crear base de códigos**. Lo crea en el Drive de quien pulsa el botón, con los códigos de fábrica, y lo comparte en solo lectura con todo el dominio `@fondacio-co.org`. Se puede mover luego a una unidad compartida sin que se pierda (la página lo encuentra por una marca interna, no por su ubicación).
-- El **código** (3 letras) no se puede cambiar después de creado, porque los archivos que lo usan quedarían sin nomenclatura. Al **eliminar** uno, los archivos que lo usan no se tocan en Drive, pero pasan a ⚠️.
+- El **código** (de 2 a 4 letras) no se puede cambiar después de creado, porque los archivos que lo usan quedarían sin nomenclatura. Al **eliminar** uno, los archivos que lo usan no se tocan en Drive, pero pasan a ⚠️.
 - Si dos administradores guardan a la vez, la página lo detecta y pide recargar en vez de pisar el cambio del otro.
 - **No se debe editar el .json a mano.** Si se daña, la página sigue funcionando con los códigos de fábrica (`DEFAULT_CATALOG` en `src/lib/catalog.ts`) y lo avisa en Configuración.
 

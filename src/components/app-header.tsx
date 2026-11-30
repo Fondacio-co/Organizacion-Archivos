@@ -75,7 +75,7 @@ export function AppHeader({
             Demostración
           </Badge>
         )}
-        {nav && <div className="ml-6 hidden h-full lg:block">{nav}</div>}
+        {nav && <div className="ml-6 hidden h-full xl:block">{nav}</div>}
         <div className="ml-auto">
           {user && (
             <DropdownMenu>
@@ -109,7 +109,7 @@ export function AppHeader({
           )}
         </div>
       </div>
-      {nav && <div className="h-11 overflow-x-auto border-t px-2 lg:hidden">{nav}</div>}
+      {nav && <div className="h-11 overflow-x-auto border-t px-2 xl:hidden">{nav}</div>}
     </header>
   )
 }

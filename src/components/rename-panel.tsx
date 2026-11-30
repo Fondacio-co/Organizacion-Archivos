@@ -22,7 +22,8 @@ import { NomenTab } from "./nomen-tab"
 import type { Catalog, CatalogKind } from "@/lib/catalog"
 import { CodesLegend } from "./codes-legend"
 import { cn } from "@/lib/utils"
-import { DATE_LEN, isPeriod, nomenParts } from "@/lib/nomenclature"
+import { DATE_LEN, isPeriod, nomenParts, parseName } from "@/lib/nomenclature"
+import { FileEndingPicker } from "./ending-picker"
 
 const STATUS: Record<PreviewStatus, { label: string; className: string } | null> = {
   change: null,
@@ -122,7 +123,7 @@ export function RenamePanel({
   const [showMore, setShowMore] = useState(rule.mode !== "nomen")
 
   return (
-    <aside className="flex flex-col overflow-hidden rounded-xl border bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-12rem)]">
+    <aside className="flex flex-col overflow-hidden rounded-xl border bg-white lg:sticky lg:top-32 xl:top-24 lg:max-h-[calc(100vh-12rem)]">
       <div className="flex items-center justify-between gap-2 border-b px-4 py-3.5">
         <div>
           <h2 className="font-semibold">Renombrar</h2>
@@ -659,6 +660,17 @@ function NomenPreviewRow({
       )}
       {incompleteDate && (
         <p className="mt-1 pl-8 text-[10px] text-warning">Completa la fecha.</p>
+      )}
+      {/* También en los que ya cumplen: así se les puede subir la versión uno por uno */}
+      {file.canRename && (
+        <div className="mt-2 pl-8">
+          <FileEndingPicker
+            value={override.version}
+            onChange={(version) => setOverride({ version })}
+            current={parseName(base).version ?? ""}
+            fileName={file.name}
+          />
+        </div>
       )}
     </li>
   )

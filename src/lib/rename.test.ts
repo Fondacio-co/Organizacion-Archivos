@@ -103,6 +103,22 @@ describe("buildPreview — Nomenclatura", () => {
     ])
     expect(items.every((i) => i.status === "change")).toBe(true)
   })
+  it("las copias usan el siguiente número libre, también frente a archivos no seleccionados", () => {
+    const existing = file("CAM_IAC_2026_Jornada_Copia01.pdf")
+    const a = file("Copia de CAM_IAC_2026_Jornada.pdf")
+    const b = file("CAM_IAC_2026_Jornada (1).pdf")
+    const { items } = buildPreview([a, b], [existing, a, b], nomen())
+    expect(items.map((i) => i.newName)).toEqual([
+      "CAM_IAC_2026_Jornada_Copia02.pdf",
+      "CAM_IAC_2026_Jornada_Copia03.pdf",
+    ])
+    expect(items.every((i) => i.status === "change")).toBe(true)
+  })
+  it("una copia en otra carpeta puede usar el mismo número", () => {
+    const existing = file("CAM_IAC_2026_Jornada_Copia01.pdf", { parentId: "p2" })
+    const a = file("Copia de CAM_IAC_2026_Jornada.pdf")
+    expect(buildPreview([a], [existing, a], nomen()).items[0].newName).toBe("CAM_IAC_2026_Jornada_Copia01.pdf")
+  })
   it("nunca propone renombrar a un nombre que no cumple", () => {
     const fs = [file("CAM_IAC_2026-13-01_Algo_v01.pdf")]
     const { items } = buildPreview(fs, fs, nomen())

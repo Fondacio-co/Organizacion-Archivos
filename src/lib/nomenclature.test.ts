@@ -117,8 +117,8 @@ describe("parseName", () => {
   it("quita restos de copias", () => {
     expect(parseName("Copia de Informe anual (2)").description).toBe("InformeAnual")
   })
-  it("\"final\" al final del nombre se entiende como versión aprobada", () => {
-    expect(parseName("Copia de Informe final (2)")).toMatchObject({ description: "Informe", version: "FINAL" })
+  it("si es copia y además dice final, manda la copia", () => {
+    expect(parseName("Copia de Informe final (2)")).toMatchObject({ description: "Informe", version: "Copia02" })
   })
   it("normaliza versiones v1 → v01 y final → FINAL", () => {
     expect(parseName("Acta reunion v2").version).toBe("v02")
@@ -155,6 +155,42 @@ describe("buildNomenName (sugerencia automática)", () => {
     expect(build("CAM_IAC_2026_Jornada_v03")).toBe("CAM_IAC_2026_Jornada_v03")
     expect(build("CAM_IAC_2026_Jornada_v03", { version: "none" })).toBe("CAM_IAC_2026_Jornada")
     expect(build("CAM_IAC_2026_Jornada", { version: "v12" })).toBe("CAM_IAC_2026_Jornada_v12")
+  })
+  it.each([
+    ["Copia de Jornada", "Copia01"],
+    ["Jornada (2)", "Copia02"],
+    ["Jornada - copia", "Copia01"],
+    ["CAM_IAC_2026_Jornada_Copia07", "Copia07"],
+    ["Copia de Copia de Jornada", "Copia01"],
+  ])("reconoce la copia en %s", (n, v) => {
+    expect(parseName(n)).toMatchObject({ description: "Jornada", version: v })
+  })
+  it("no confunde el final de una palabra con la versión ni un año entre paréntesis con una copia", () => {
+    expect(build("CAM_IAC_2026_InformeFinal")).toBe("CAM_IAC_2026_InformeFinal")
+    expect(parseName("Semifinal").version).toBeUndefined()
+    expect(parseName("Balance (2025)").version).toBeUndefined()
+  })
+  it("Copia reemplaza a la versión, Versión reemplaza a la copia y Vacío quita las dos", () => {
+    expect(build("CAM_IAC_2026_Jornada_v02", { version: "Copia01" })).toBe("CAM_IAC_2026_Jornada_Copia01")
+    expect(build("CAM_IAC_2026_Jornada_Copia01", { version: "v03" })).toBe("CAM_IAC_2026_Jornada_v03")
+    expect(build("CAM_IAC_2026_Jornada_Copia01", { version: "none" })).toBe("CAM_IAC_2026_Jornada")
+  })
+  it("Siguiente sube cada archivo desde su propio número", () => {
+    expect(build("CAM_IAC_2026_Jornada_v04", { version: "next-version" })).toBe("CAM_IAC_2026_Jornada_v05")
+    expect(build("CAM_IAC_2026_Jornada", { version: "next-version" })).toBe("CAM_IAC_2026_Jornada_v01")
+    expect(build("CAM_IAC_2026_Jornada_FINAL", { version: "next-version" })).toBe("CAM_IAC_2026_Jornada_FINAL")
+    expect(build("CAM_IAC_2026_Jornada_v99", { version: "next-version" })).toBe("CAM_IAC_2026_Jornada_v99")
+    expect(build("CAM_IAC_2026_Jornada_Copia02", { version: "next-copy" })).toBe("CAM_IAC_2026_Jornada_Copia03")
+  })
+  it("lo elegido para un archivo gana sobre lo general", () => {
+    expect(buildNomenName("CAM_IAC_2026_Jornada_v01", MOD, rule({ version: "v05" }), { version: "none" })).toBe(
+      "CAM_IAC_2026_Jornada"
+    )
+  })
+  it("acepta Copia01 y explica la copia mal escrita o sin descripción", () => {
+    expect(isCompliant("CAM_IAC_2026_Jornada_Copia01")).toBe(true)
+    expect(complianceIssue("CAM_IAC_2026_Jornada_copia")).toContain("Copia01")
+    expect(complianceIssue("CAM_IAC_Copia01")).toBe("Falta la descripción")
   })
   it("la versión elegida reemplaza a la actual", () => {
     expect(build("GEN_MAT_2026-05_Algo_v01", { version: "FINAL" })).toBe("GEN_MAT_2026-05_Algo_FINAL")

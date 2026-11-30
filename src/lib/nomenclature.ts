@@ -24,8 +24,8 @@ function rebuild() {
   VALID_RE = new RegExp(
     `^(${bloques})_(${tipos})_` +
       `(?<date>\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?|-S[12]|-\\d{4})?_)?` +
-      // la versión es opcional
-      `[A-Z0-9][A-Za-z0-9]*(_(v\\d{2}|FINAL))?$`
+      // el final (versión o copia) es opcional y no cuenta como descripción
+      `(?!(?:FINAL|Copia\\d{2})$)[A-Z0-9][A-Za-z0-9]*(_(v\\d{2}|FINAL|Copia\\d{2}))?$`
   )
 }
 rebuild()
@@ -52,21 +52,47 @@ export const isSinFecha = (code: string) => !!tipoInfo(code)?.sinFecha
 /** "auto" = respeta la fecha que ya trae el nombre (con su precisión) */
 export type DatePrecision = "auto" | "day" | "month" | "year" | "none"
 
-/** "keep" = la que ya tiene (o ninguna), "none" = quitarla, v01…v20, FINAL */
-export const VERSIONS: string[] = [
-  "keep",
-  "none",
-  ...Array.from({ length: 20 }, (_, i) => `v${String(i + 1).padStart(2, "0")}`),
-  "FINAL",
-]
+/**
+ * Cómo termina el nombre:
+ * "keep" = como está, "none" = vacío, v01…v99, FINAL, Copia01…Copia99,
+ * "next-version" / "next-copy" = cada archivo sube desde su propio número.
+ */
 export type VersionChoice = string
-/** Versión bien escrita: v01…v99 o FINAL */
-export const VERSION_FORMAT = /^(v\d{2}|FINAL)$/
+/** Final bien escrito: v01…v99, FINAL o Copia01…Copia99 */
+export const ENDING_FORMAT = /^(v\d{2}|FINAL|Copia\d{2})$/
+
+const clampNumber = (n: number) => Math.min(99, Math.max(1, n))
+const two = (n: number) => String(clampNumber(n)).padStart(2, "0")
+export const versionCode = (n: number) => `v${two(n)}`
+export const copyCode = (n: number) => `Copia${two(n)}`
+export const isVersionCode = (s: string) => /^(v\d{2}|FINAL)$/.test(s)
+export const isCopyCode = (s: string) => /^Copia\d{2}$/.test(s)
+/** Número de "v03" o "Copia03" (0 si no tiene) */
+export const endingNumber = (s: string) => Number(s.match(/\d{2}$/)?.[0] ?? 0)
+
+/** Aplica la elección al final que ya trae el archivo */
+export function resolveEnding(choice: VersionChoice, current: string): string {
+  switch (choice) {
+    case "keep":
+      return current
+    case "none":
+      return ""
+    case "next-version":
+      if (current === "FINAL") return current
+      return versionCode(isVersionCode(current) ? endingNumber(current) + 1 : 1)
+    case "next-copy":
+      return copyCode(isCopyCode(current) ? endingNumber(current) + 1 : 1)
+    default:
+      return choice
+  }
+}
 
 /** Lo que el usuario corrige a mano para un archivo concreto en la vista previa */
 export interface NomenOverride {
   description?: string
   date?: string
+  /** Versión, copia o vacío solo para este archivo */
+  version?: VersionChoice
 }
 
 export interface NomenRule {
@@ -120,7 +146,12 @@ const DATE_RE = /(?:^|[_\s])(\d{4}(?:-(?:\d{4}|S[12]|\d{2}(?:-\d{2})?))?)(?=[_\s
 const CAMERA_RE = /^(?:IMG|VID|PXL|DSC|MVIMG)[_-]?(\d{4})(\d{2})(\d{2})/i
 /** Ruido típico: "WhatsApp Image", "Captura de pantalla", "at 10.41.22" */
 const NOISE_RE = /^(?:whatsapp (?:image|video)|captura de pantalla|screenshot|scan|escaneo)\b|\bat \d{1,2}\.\d{2}\.\d{2}\b/gi
-const VERSION_RE = /[_\s-]*(v\d{1,2}|final)\s*$/i
+/** Versión al final, separada del resto ("InformeFinal" o "Semifinal" son descripción) */
+const VERSION_RE = /(?:^|[_\s-]+)(v\d{1,2}|final)\s*$/i
+/** Marcas de copia: "Copia de X", "X (2)", "X - copia", "X_Copia02" */
+const COPY_PREFIX_RE = /^(?:(?:copia de|copy of)\s+)+/i
+const COPY_PAREN_RE = /\s*\((\d{1,2})\)$/
+const COPY_SUFFIX_RE = /[\s_-]+(?:copia|copy)[\s_]*(\d{1,2})?$/i
 
 export interface ParsedName {
   bloque?: Bloque
@@ -133,11 +164,18 @@ export interface ParsedName {
 
 /** Intenta reconocer las partes de un nombre existente (también los antiguos con ADC_) */
 export function parseName(base: string): ParsedName {
-  // quita restos de copias: "Copia de …", "… (1)"
-  let rest = base
-    .trim()
-    .replace(/^copia de\s+/i, "")
-    .replace(/\s*\(\d+\)$/, "")
+  // reconoce y quita las marcas de copia: "Copia de …", "… (1)", "… - copia", "…_Copia02"
+  let rest = base.trim()
+  let copy = 0
+  const strip = (re: RegExp) => {
+    const m = rest.match(re)
+    if (!m) return
+    copy = Math.max(copy, Number(m[1]) || 1)
+    rest = rest.replace(re, "")
+  }
+  strip(COPY_PAREN_RE)
+  strip(COPY_SUFFIX_RE)
+  strip(COPY_PREFIX_RE)
   const out: ParsedName = { description: "" }
   const codes = rest.match(CODE_RE)
   if (codes) {
@@ -150,6 +188,8 @@ export function parseName(base: string): ParsedName {
     out.version = /final/i.test(v[1]) ? "FINAL" : `v${v[1].slice(1).padStart(2, "0")}`
     rest = rest.slice(0, v.index)
   }
+  // versión y copia no van juntas: si es copia, manda la copia
+  if (copy) out.version = copyCode(copy)
   const cam = rest.match(CAMERA_RE)
   if (cam) {
     out.date = `${cam[1]}-${cam[2]}-${cam[3]}`
@@ -194,11 +234,13 @@ export function complianceIssue(base: string): string | null {
   if (!isBloque(p[0]))
     return `Falta el bloque al inicio (${catalog.bloques.map((b) => b.code).join(", ")})`
   if (!p[1] || !isTipo(p[1])) return "Falta el tipo después del bloque (ACT, IAC, MAN…)"
-  // la versión es opcional: si está, va al final como v01…v99 o FINAL
+  // el final es opcional: v01…v99, FINAL o Copia01…Copia99
   const last = p[p.length - 1]
-  const hasVersion = p.length > 3 && VERSION_FORMAT.test(last)
-  if (!hasVersion && p.length > 3 && /^(v\d|v\d{3,}|V\d+|final|Final)$/.test(last))
-    return "La versión va como v01, v02… o FINAL"
+  const hasVersion = p.length > 2 && ENDING_FORMAT.test(last)
+  if (!hasVersion && p.length > 3) {
+    if (/^(v\d|v\d{3,}|V\d+|final|Final)$/.test(last)) return "La versión va como v01, v02… o FINAL"
+    if (/^(copia|copy)\d*$/i.test(last)) return "La copia va como Copia01, Copia02…"
+  }
   const middle = p.slice(2, hasVersion ? -1 : undefined)
   if (middle.length === 0 || (middle.length === 1 && DATE_ONLY_RE.test(middle[0])))
     return "Falta la descripción"
@@ -290,8 +332,7 @@ export function nomenParts(
       ? toDescription(override.description)
       : toDescription(rule.description) || parsed.description
 
-  const version =
-    rule.version === "keep" ? (parsed.version ?? "") : rule.version === "none" ? "" : rule.version
+  const version = resolveEnding(override.version ?? rule.version, parsed.version ?? "")
 
   const missing = !bloque
     ? "Elige el bloque"

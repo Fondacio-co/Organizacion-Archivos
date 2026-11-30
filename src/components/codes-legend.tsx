@@ -77,8 +77,11 @@ export function CodesLegend({ catalog }: { catalog: Catalog }) {
             (JornadaSiembra). La página la arma sola.
           </li>
           <li>
-            <b>Versión (opcional):</b> v01, v02… o FINAL cuando está aprobado. Los códigos de bloque y tipo
-            tienen entre 2 y 4 letras.
+            <b>Final (opcional):</b> versión (v01, v02… o FINAL cuando está aprobado), copia (Copia01,
+            Copia02…) o nada. Versión y copia no van juntas.
+          </li>
+          <li>
+            <b>Códigos:</b> los de bloque y tipo tienen entre 2 y 4 letras.
           </li>
         </ul>
       </DialogContent>
